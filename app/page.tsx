@@ -109,8 +109,19 @@ export default function Home() {
       form.append("cloth", cloth.file);
       const res = await fetch("/api/tryon", { method: "POST", body: form });
       const data = await res.json();
-      if (!res.ok || !data.url) throw new Error(data.error || "failed");
-      setResultUrl(data.url);
+      if (!res.ok || !data.requestId) throw new Error(data.error || "failed");
+      const started = Date.now();
+      while (Date.now() - started < 180000) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const sRes = await fetch("/api/tryon?requestId=" + encodeURIComponent(data.requestId));
+        const sData = await sRes.json();
+        if (!sRes.ok) throw new Error(sData.error || "failed");
+        if (sData.url) {
+          setResultUrl(sData.url);
+          return;
+        }
+      }
+      throw new Error("timeout");
     } catch {
       setError("وقع مشكل، عاود حاول من بعد");
     } finally {
